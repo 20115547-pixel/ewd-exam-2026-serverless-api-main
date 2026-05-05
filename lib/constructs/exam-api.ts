@@ -57,6 +57,10 @@ export class AppApi extends Construct {
     const lambdaAFn = new lambdanode.NodejsFunction(this, "lambdaA", {
       ...appCommonFnProps,
       entry: `${__dirname}/../../lambdas/lambdaA.ts`,
+      environment: {
+        TABLE_NAME: table.tableName,
+        REGION: "eu-west-1",
+      },
     });
 
     const lambdaBFn = new lambdanode.NodejsFunction(this, "lambdaB", {
@@ -80,6 +84,7 @@ export class AppApi extends Construct {
     });
 
     // Permissions
+    table.grantReadData(lambdaAFn);
     table.grantReadWriteData(lambdaBFn);
 
     // REST App API
@@ -96,15 +101,32 @@ export class AppApi extends Construct {
       },
     });
 
-    // Enable this only when required by an endpoint
-    // const requestAuthorizer = new apig.RequestAuthorizer(
-    //   this,
-    //   "RequestAuthorizer",
-    //   {
-    //     identitySources: [apig.IdentitySource.header("cookie")],
-    //     handler: authorizerFn,
-    //     resultsCacheTtl: cdk.Duration.minutes(0),
-    //   }
-    // );
+    // Setup authorizer for authenticated endpoints
+    const requestAuthorizer = new apig.RequestAuthorizer(
+      this,
+      "RequestAuthorizer",
+      {
+        identitySources: [apig.IdentitySource.header("cookie")],
+        handler: authorizerFn,
+        resultsCacheTtl: cdk.Duration.minutes(0),
+      }
+    );
+
+    // Schedules resource
+    const schedulesResource = api.root.addResource("schedules");
+
+    // GET /schedules/{cinemaId}
+    const cinemaResource = schedulesResource.addResource("{cinemaId}");
+    cinemaResource.addMethod("GET", new apig.LambdaIntegration(lambdaAFn));
+
+    // POST /schedules/
+    schedulesResource.addMethod(
+      "POST",
+      new apig.LambdaIntegration(lambdaBFn),
+      {
+        authorizer: requestAuthorizer,
+        authorizationType: apig.AuthorizationType.CUSTOM,
+      }
+    );
   }
 }
