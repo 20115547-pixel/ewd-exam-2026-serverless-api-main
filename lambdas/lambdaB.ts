@@ -24,7 +24,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (
   try {
     console.log("Event: ", JSON.stringify(event));
 
-    // Parse and validate authentication
+    // Check for authentication token in cookies
     const cookies = parseCookies(event);
     if (!cookies || !cookies["id_token"]) {
       return {
@@ -53,7 +53,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (
       };
     }
 
-    // Decode token to get cognito:username (without verification since we already verified it)
+    // Decode token to get cognito:username
     const decodedToken: any = jwt.decode(cookies["id_token"]);
     const username = decodedToken?.["cognito:username"];
 

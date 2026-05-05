@@ -53,7 +53,8 @@ export const verifyToken = async (
     const { data }: { data: Jwk } = await axios.get(url);
     const pem = jwkToPem(data.keys[0]);
 
-    return jwt.verify(token, pem, { algorithms: ["RS256"] });
+    const decoded = jwt.verify(token, pem, { algorithms: ["RS256"] });
+    return decoded as JwtToken;
   } catch (err) {
     console.log(err);
     return null;
